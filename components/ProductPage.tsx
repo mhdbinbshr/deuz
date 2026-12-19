@@ -45,20 +45,28 @@ const ProductCard: React.FC<ProductCardProps> = ({
 
   const allImages = imageSet.allImages;
 
+  // Preload all perspectives for butter-smooth zero-gap transitions
+  useEffect(() => {
+    allImages.forEach((url) => {
+      const img = new Image();
+      img.src = url;
+    });
+  }, [allImages]);
+
   // Auto change the product perspective in the Fashion House (not triggered by mouse or touch)
   useEffect(() => {
     if (allImages.length <= 1) return;
     const seed = typeof product.id === 'number'
       ? product.id
       : (product.id ? String(product.id).split('').reduce((acc, c) => acc + c.charCodeAt(0), 0) : 0);
-    const delay = 3500 + (seed % 4) * 600;
+    const delay = 3800 + (seed % 4) * 600;
 
-    const interval = setInterval(() => {
+    const timer = setTimeout(() => {
       setAutoIndex(prev => (prev + 1) % allImages.length);
     }, delay);
 
-    return () => clearInterval(interval);
-  }, [allImages.length, product.id]);
+    return () => clearTimeout(timer);
+  }, [allImages.length, product.id, autoIndex]);
 
   const currentImageIndex = autoIndex;
   const activeImage = allImages[currentImageIndex] || imageSet.primary;
@@ -73,21 +81,22 @@ const ProductCard: React.FC<ProductCardProps> = ({
       <div
         className="w-full aspect-[3/4] overflow-hidden bg-[#0A0A0A] relative mb-5 rounded-none border border-white/10 group-hover:border-gold-400/50 transition-all duration-500 shadow-[0_20px_50px_rgba(0,0,0,0.6)] group-hover:shadow-[0_25px_60px_rgba(212,175,55,0.12)]"
       >
-        {/* Product Image View (does not change on mouse hover or touch) */}
-        <AnimatePresence mode="wait">
+        {/* Product Image View — zero-gap overlapping cross-dissolve (does not change on mouse hover or touch) */}
+        <AnimatePresence initial={false}>
           <motion.img 
             key={activeImage}
             layoutId={currentImageIndex === 0 ? `product-image-${product.id}` : undefined}
             src={activeImage} 
-            alt={product.title} 
-            initial={{ opacity: 0 }}
+            alt={product.title}
+            referrerPolicy="no-referrer"
+            initial={{ opacity: 0, scale: 1.03 }}
             animate={{ 
               opacity: product.inStock ? 1 : 0.45,
               scale: 1,
             }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-            className={`absolute inset-0 w-full h-full object-cover object-center ${!product.inStock ? 'grayscale' : ''}`} 
+            exit={{ opacity: 0, scale: 0.99 }}
+            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+            className={`absolute inset-0 w-full h-full object-cover object-center will-change-[transform,opacity] ${!product.inStock ? 'grayscale' : ''}`} 
           />
         </AnimatePresence>
 
@@ -221,7 +230,8 @@ const ProductPage: React.FC<ProductPageProps> = ({
     }
   }, [selectedProduct]);
   const [sortOption, setSortOption] = useState('Featured');
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const sortRef = useRef<HTMLDivElement>(null);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [showPolicy, setShowPolicy] = useState(false);
   const [error, setError] = useState('');
@@ -278,22 +288,39 @@ const ProductPage: React.FC<ProductPageProps> = ({
     };
   }, []);
 
-  // Auto-rotate gallery images
+  // Reset gallery perspective when switching products (ProductShowcase3D owns auto-cycling cleanly)
   useEffect(() => {
     if (selectedProduct) {
       setCurrentImageIndex(0);
-      const allImages = selectedProduct.gallery?.length > 0 
-        ? [selectedProduct.image, ...selectedProduct.gallery] 
-        : [selectedProduct.image];
-        
-      if (allImages.length > 1) {
-        const interval = setInterval(() => {
-          setCurrentImageIndex(prev => (prev + 1) % allImages.length);
-        }, 4000);
-        return () => clearInterval(interval);
-      }
     }
   }, [selectedProduct?.id]);
+
+  // Escape key & outside-click handling for sort menu, product detail, and store view
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isSortOpen) {
+        setIsSortOpen(false);
+      } else if (selectedProduct) {
+        setSelectedProduct(null);
+      } else {
+        onBack();
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
+        setIsSortOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    if (isSortOpen) {
+      window.addEventListener('mousedown', onClickOutside);
+    }
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onClickOutside);
+    };
+  }, [isSortOpen, selectedProduct, onBack]);
 
   const categories = useMemo(() => ['All', ...Array.from(new Set(products.map(p => p.category)))], [products]);
   
@@ -440,7 +467,21 @@ const ProductPage: React.FC<ProductPageProps> = ({
   };
 
   if (loading) {
-     return <div className="fixed inset-0 z-50 bg-[#050505] flex items-center justify-center text-white">Loading Collection...</div>;
+     return (
+       <div className="fixed inset-0 z-50 bg-[#050505] flex flex-col items-center justify-center gap-5 text-white px-6">
+         <div className="w-10 h-10 rounded-full border border-gold-500/25 border-t-gold-400 animate-spin" />
+         <p className="text-[10px] font-mono uppercase tracking-[0.35em] text-gold-400/80">
+           Preparing Collection
+         </p>
+         <button
+           type="button"
+           onClick={onBack}
+           className="mt-2 px-4 py-1.5 border border-white/15 hover:border-gold-400/50 text-[9px] font-mono uppercase tracking-[0.25em] text-white/60 hover:text-white transition-colors cursor-pointer"
+         >
+           Return to Surface
+         </button>
+       </div>
+     );
   }
 
   return (
@@ -891,51 +932,82 @@ const ProductPage: React.FC<ProductPageProps> = ({
                </motion.div>
                
                <div className="flex flex-wrap items-center justify-end gap-3 sm:gap-6 w-full">
-                 {/* Sort Dropdown */}
-                 <div className="relative group z-30">
-                    <button className="flex items-center gap-2 px-3.5 py-2 bg-black/70 border border-white/15 hover:border-gold-400/60 text-white/80 hover:text-white transition-all text-[9.5px] font-mono uppercase tracking-[0.2em] rounded-none shadow-md cursor-pointer">
+                 {/* Sort Dropdown (works on click, touch, and keyboard) */}
+                 <div ref={sortRef} className="relative z-30">
+                    <button
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={isSortOpen}
+                      onClick={() => setIsSortOpen(prev => !prev)}
+                      className="flex items-center gap-2 px-3.5 py-2 bg-black/70 border border-white/15 hover:border-gold-400/60 text-white/80 hover:text-white transition-all text-[9.5px] font-mono uppercase tracking-[0.2em] rounded-none shadow-md cursor-pointer"
+                    >
                       <span className="text-white/40">SORT:</span>
                       <span className="text-gold-300 font-medium">{sortOption}</span>
-                      <ChevronDown size={12} className="text-gold-400 group-hover:rotate-180 transition-transform duration-300" />
+                      <ChevronDown size={12} className={`text-gold-400 transition-transform duration-300 ${isSortOpen ? 'rotate-180' : ''}`} />
                     </button>
-                    <div className="absolute right-0 top-full mt-1.5 w-52 sm:w-60 max-w-[calc(100vw-2rem)] bg-[#0A0A0A]/95 border border-gold-500/25 backdrop-blur-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none group-hover:pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.85)] translate-y-1 group-hover:translate-y-0 rounded-none overflow-hidden z-40">
-                       {sortOptions.map(opt => (
-                         <button 
-                           key={opt}
-                           onClick={() => setSortOption(opt)}
-                           className={`block w-full text-left px-5 py-2.5 text-[9px] font-mono uppercase tracking-[0.2em] transition-all cursor-pointer ${
-                             sortOption === opt ? 'bg-gold-500/15 text-gold-300 font-bold border-l-2 border-gold-400' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'
-                           }`}
-                         >
-                           {opt}
-                         </button>
-                       ))}
-                    </div>
+                    <AnimatePresence>
+                      {isSortOpen && (
+                        <motion.div
+                          role="listbox"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 4 }}
+                          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          className="absolute right-0 top-full mt-1.5 w-52 sm:w-60 max-w-[calc(100vw-2rem)] bg-[#0A0A0A]/98 border border-gold-500/25 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] rounded-none overflow-hidden z-40"
+                        >
+                           {sortOptions.map(opt => (
+                             <button 
+                               key={opt}
+                               type="button"
+                               role="option"
+                               aria-selected={sortOption === opt}
+                               onClick={() => {
+                                 setSortOption(opt);
+                                 setIsSortOpen(false);
+                               }}
+                               className={`block w-full text-left px-5 py-2.5 text-[9px] font-mono uppercase tracking-[0.2em] transition-all cursor-pointer ${
+                                 sortOption === opt ? 'bg-gold-500/15 text-gold-300 font-bold' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'
+                               }`}
+                             >
+                               {opt}
+                             </button>
+                           ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                  </div>
                </div>
              </div>
 
              <div className="w-full">
-                {/* Product Grid */}
-                <motion.div 
-                  variants={containerVariants}
-                  initial="hidden"
-                  animate="show"
-                  className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-x-6 sm:gap-x-8 gap-y-12 sm:gap-y-16"
-                >
-                   <AnimatePresence>
-                   {filteredProducts.map((product) => (
-                     <ProductCard 
-                       key={product.id} 
-                       product={product} 
-                       onClick={() => handleProductSelect(product)} 
-                       itemVariants={itemVariants} 
-                       isWishlisted={isInWishlist(product.id)}
-                       onToggleWishlist={() => onToggleWishlist(product)}
-                     />
-                   ))}
-                   </AnimatePresence>
-                </motion.div>
+                {filteredProducts.length === 0 ? (
+                  <div className="py-24 text-center space-y-3 border border-white/10 bg-white/[0.015]">
+                    <p className="text-lg font-serif text-white tracking-[0.15em] uppercase">No Pieces Available</p>
+                    <p className="text-xs font-mono text-white/45 tracking-wider">
+                      New artifacts will appear here once released.
+                    </p>
+                  </div>
+                ) : (
+                  <motion.div 
+                    variants={containerVariants}
+                    initial="hidden"
+                    animate="show"
+                    className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-x-6 sm:gap-x-8 gap-y-12 sm:gap-y-16"
+                  >
+                     <AnimatePresence>
+                     {filteredProducts.map((product) => (
+                       <ProductCard 
+                         key={product.id} 
+                         product={product} 
+                         onClick={() => handleProductSelect(product)} 
+                         itemVariants={itemVariants} 
+                         isWishlisted={isInWishlist(product.id)}
+                         onToggleWishlist={() => onToggleWishlist(product)}
+                       />
+                     ))}
+                     </AnimatePresence>
+                  </motion.div>
+                )}
              </div>
           </motion.div>
         )}

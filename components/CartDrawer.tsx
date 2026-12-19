@@ -27,6 +27,15 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
     return () => window.removeEventListener('deuz_cart_notice', handleNotice);
   }, []);
 
+  useEffect(() => {
+    if (!isCartOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsCartOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCartOpen, setIsCartOpen]);
+
   const handleCheckout = () => {
     if (cartItems.length === 0) {
       showToast("Your vault chamber is unoccupied.");
@@ -143,6 +152,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                       <img 
                         src={item.image} 
                         alt={item.title} 
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700" 
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
@@ -235,7 +245,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                     </span>
                     <span className="text-[9px] text-white/30 font-mono">All statutory levies included</span>
                   </div>
-                  <span className="text-2xl sm:text-3xl font-serif text-white tracking-wider">
+                  <span className="text-2xl sm:text-3xl font-serif tabular-nums text-white tracking-wider">
                     ₹{total.toLocaleString('en-IN')}
                   </span>
                 </div>

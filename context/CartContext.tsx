@@ -10,6 +10,7 @@ interface CartContextType {
   cartLoading: boolean;
   setIsCartOpen: (open: boolean) => void;
   addToCart: (item: Omit<CartItem, 'quantity'>, openDrawer?: boolean) => Promise<boolean>;
+  addMultipleToCart: (items: Omit<CartItem, 'quantity'>[], openDrawer?: boolean) => Promise<number>;
   removeFromCart: (cartItemId: string | undefined) => Promise<void>;
   updateQuantity: (cartItemId: string | undefined, delta: number) => Promise<void>;
   clearCart: () => void;
@@ -66,26 +67,21 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       } else {
         const stored = storage.getCart();
         if (stored && stored.length > 0) {
-            const validStored = [];
-            let cartModified = false;
-            for (const item of stored) {
+            const results = await Promise.all(
+              stored.map(async (item: CartItem) => {
                 try {
-                    const pDoc = await db.getProductById(String(item.id));
-                    if (pDoc) {
-                        const maxStock = pDoc.countInStock ?? 99;
-                            
-                        if (maxStock <= 0) {
-                            cartModified = true;
-                            continue;
-                        }
-                        validStored.push({ ...item, maxStock });
-                    } else {
-                        cartModified = true;
-                    }
-                } catch (e) {
-                    validStored.push(item);
+                  const pDoc = await db.getProductById(String(item.id));
+                  if (!pDoc) return { item: null, modified: true };
+                  const maxStock = pDoc.countInStock ?? 99;
+                  if (maxStock <= 0) return { item: null, modified: true };
+                  return { item: { ...item, maxStock }, modified: false };
+                } catch {
+                  return { item, modified: false };
                 }
-            }
+              })
+            );
+            const cartModified = results.some(r => r.modified);
+            const validStored = results.map(r => r.item).filter(Boolean) as CartItem[];
             if (cartModified) {
                 storage.setCart(validStored);
             }
@@ -137,33 +133,26 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           const stored = storage.getCart();
           if (stored && stored.length > 0) {
               try {
-                  const validStored = [];
-                  let cartModified = false;
-                  
-                  for (const item of stored) {
+                  const results = await Promise.all(
+                    stored.map(async (item: CartItem) => {
                       try {
-                          const pDoc = await db.getProductById(String(item.id));
-                          if (pDoc) {
-                              const maxStock = pDoc.countInStock ?? 99;
-                                  
-                              if (maxStock <= 0) {
-                                  cartModified = true;
-                                  continue;
-                              }
-                              validStored.push({ ...item, maxStock });
-                          } else {
-                              cartModified = true;
-                          }
-                      } catch (e) {
-                          validStored.push(item);
+                        const pDoc = await db.getProductById(String(item.id));
+                        if (!pDoc) return { item: null, modified: true };
+                        const maxStock = pDoc.countInStock ?? 99;
+                        if (maxStock <= 0) return { item: null, modified: true };
+                        return { item: { ...item, maxStock }, modified: false };
+                      } catch {
+                        return { item, modified: false };
                       }
-                  }
-                  
+                    })
+                  );
+                  const cartModified = results.some(r => r.modified);
+                  const validStored = results.map(r => r.item).filter(Boolean) as CartItem[];
                   if (cartModified) {
                       storage.setCart(validStored);
                   }
                   if (mounted) setCartItems(validStored);
-              } catch (e) {
+              } catch {
                   if (mounted) setCartItems(stored);
               }
           } else {
@@ -231,36 +220,55 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return false;
       }
     } else {
-      // Simulate network delay slightly for consistent UX
-      await new Promise(r => setTimeout(r, 200));
-      let success = true;
+      const existingIndex = cartItems.findIndex(item =>
+        item.id === sanitizedItem.id && item.selectedSize === sanitizedItem.selectedSize
+      );
+      const max = sanitizedItem.maxStock ?? 99;
+
+      if (max <= 0) {
+        notifyCart('This artifact is currently out of stock.');
+        setCartLoading(false);
+        return false;
+      }
+
+      if (existingIndex > -1 && cartItems[existingIndex].quantity >= max) {
+        notifyCart('Maximum allocation reached for this artifact.');
+        setCartLoading(false);
+        return false;
+      }
+
       setCartItems(prev => {
-        const existingIndex = prev.findIndex(item => 
-            item.id === sanitizedItem.id && item.selectedSize === sanitizedItem.selectedSize
+        const idx = prev.findIndex(item =>
+          item.id === sanitizedItem.id && item.selectedSize === sanitizedItem.selectedSize
         );
-        
-        if (existingIndex > -1) {
+        if (idx > -1) {
           const updated = [...prev];
-          const currentQty = updated[existingIndex].quantity;
-          const max = sanitizedItem.maxStock ?? 99; 
-          
+          const currentQty = updated[idx].quantity;
           if (currentQty < max) {
-             updated[existingIndex].quantity += 1;
-          } else {
-             notifyCart(`Maximum allocation reached for this artifact.`);
-             success = false;
+            updated[idx] = { ...updated[idx], quantity: currentQty + 1 };
           }
           return updated;
         }
-        
-        // Generate a guest ID if not present
         const guestCartItemId = `guest_${sanitizedItem.id}_${sanitizedItem.selectedSize || 'std'}_${Date.now()}`;
         return [...prev, { ...sanitizedItem, quantity: 1, cartItemId: guestCartItemId }];
       });
-      if (success && openDrawer) setIsCartOpen(true);
+      if (openDrawer) setIsCartOpen(true);
       setCartLoading(false);
-      return success;
+      return true;
     }
+  };
+
+  const addMultipleToCart = async (items: Omit<CartItem, 'quantity'>[], openDrawer: boolean = true) => {
+    if (!items || items.length === 0) return 0;
+    let addedCount = 0;
+    for (const item of items) {
+      const ok = await addToCart(item, false);
+      if (ok) addedCount += 1;
+    }
+    if (addedCount > 0 && openDrawer) {
+      setIsCartOpen(true);
+    }
+    return addedCount;
   };
 
   const updateQuantity = async (cartItemId: string | undefined, delta: number) => {
@@ -344,6 +352,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       cartLoading,
       setIsCartOpen,
       addToCart,
+      addMultipleToCart,
       removeFromCart,
       updateQuantity,
       clearCart,
@@ -365,6 +374,7 @@ export const useCart = () => {
       cartLoading: false,
       setIsCartOpen: () => {},
       addToCart: async () => false,
+      addMultipleToCart: async () => 0,
       removeFromCart: async () => {},
       updateQuantity: async () => {},
       clearCart: () => {},

@@ -23,6 +23,7 @@ import {
 import { Order, OrderStatus, ORDER_STATUS_LABELS, ORDER_STATUS_DESCRIPTIONS, ORDER_PHASES } from '../types';
 import { db } from '../utils/db';
 import { CONCIERGE_CONFIG } from '../utils/conciergeService';
+import { copyToClipboardSafe } from '../utils/clipboard';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -62,10 +63,15 @@ const ConciergeInitiatedPage: React.FC<ConciergeInitiatedPageProps> = ({ orderCo
   // Real-time listener: updates automatically when Admin updates order status
   useEffect(() => {
     let isMounted = true;
+    let hasLoaded = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
     const unsubscribe = db.subscribeOrder(orderCode, (data) => {
       if (isMounted && data) {
+        hasLoaded = true;
         setDossier(data);
         setLoading(false);
+        setError('');
       }
     });
 
@@ -73,15 +79,16 @@ const ConciergeInitiatedPage: React.FC<ConciergeInitiatedPageProps> = ({ orderCo
     db.trackOrder(orderCode)
       .then((data) => {
         if (isMounted && data) {
+          hasLoaded = true;
           setDossier(data);
           setLoading(false);
+          setError('');
         }
       })
       .catch(() => {
         if (isMounted) {
-          // Keep waiting for listener or display notice after timeout
-          setTimeout(() => {
-            if (isMounted && !dossier) {
+          fallbackTimer = setTimeout(() => {
+            if (isMounted && !hasLoaded) {
               setError('Unable to verify dossier integrity. Please check your connection.');
               setLoading(false);
             }
@@ -91,12 +98,13 @@ const ConciergeInitiatedPage: React.FC<ConciergeInitiatedPageProps> = ({ orderCo
 
     return () => {
       isMounted = false;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       unsubscribe();
     };
   }, [orderCode]);
 
-  const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
+  const handleCopyCode = async (code: string) => {
+    await copyToClipboardSafe(code);
     showToast(`Order Code ${code} copied to clipboard`);
   };
 
@@ -139,30 +147,28 @@ const ConciergeInitiatedPage: React.FC<ConciergeInitiatedPageProps> = ({ orderCo
     return `=== DEUZ & CO. ATELIER ACQUISITION DOSSIER ===\nUNIQUE PURCHASE CODE: ${dossier.conciergeCode || orderCode}\nTOTAL VALUE: INR ${(dossier.totalAmount || dossier.total || 0).toLocaleString('en-IN')}\n\nARTIFACT DETAILS:\n${itemsList}\n\nINSURED SHIPPING COORDINATES:\n${addressStr}\n\nCONFIRMATION CHANNEL: ${(dossier.contactMethod || 'private').toUpperCase()}\nSTATUS: ${dossier.orderStatus || 'ORDER_SECURED'}\n===========================================`;
   };
 
-  const handleLaunchCurrentChannel = () => {
+  const handleLaunchCurrentChannel = async () => {
     if (!dossier) return;
     const text = getDossierSummaryText();
     const code = dossier.conciergeCode || orderCode;
     const method = dossier.contactMethod || 'private';
 
+    await copyToClipboardSafe(text);
+
     if (method === 'gmail') {
       const subject = encodeURIComponent(`DEUZ ATELIER ACQUISITION — ${code}`);
       const body = encodeURIComponent(text);
       const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CONCIERGE_CONFIG.emailAddress)}&su=${subject}&body=${body}`;
-      navigator.clipboard.writeText(text);
       showToast("Order dossier copied! Opening Gmail...");
-      window.open(gmailUrl, '_blank');
+      window.open(gmailUrl, '_blank', 'noopener,noreferrer');
     } else if (method === 'instagram') {
-      navigator.clipboard.writeText(text);
       showToast("Order dossier copied! Opening Instagram DM...");
-      window.open(`https://ig.me/m/${CONCIERGE_CONFIG.instagramHandle}`, '_blank');
+      window.open(`https://ig.me/m/${CONCIERGE_CONFIG.instagramHandle}`, '_blank', 'noopener,noreferrer');
     } else if (method === 'whatsapp') {
       const waUrl = `https://wa.me/${CONCIERGE_CONFIG.whatsappNumber}?text=${encodeURIComponent(text)}`;
-      navigator.clipboard.writeText(text);
       showToast("Order dossier copied! Opening WhatsApp...");
-      window.open(waUrl, '_blank');
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
     } else {
-      navigator.clipboard.writeText(text);
       showToast("Dossier confirmed! Transmitted to Executive Admin Desk.");
     }
   };

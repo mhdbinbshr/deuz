@@ -28,6 +28,7 @@ import { CONCIERGE_CONFIG } from '../utils/conciergeService';
 import { Order, ORDER_STATUS_LABELS, ORDER_STATUS_DESCRIPTIONS, ORDER_PHASES, OrderStatus } from '../types';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { copyToClipboardSafe } from '../utils/clipboard';
 
 interface MyOrdersPageProps {
   onBack: () => void;
@@ -122,6 +123,14 @@ const MyOrdersPage: React.FC<MyOrdersPageProps> = ({ onBack }) => {
     setToast({ message, visible: true });
     setTimeout(() => setToast({ message: '', visible: false }), 3500);
   };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onBack();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onBack]);
 
   // Real-time Firestore sync via subscribeMyOrders (placed before conditional returns to satisfy Rules of Hooks)
   useEffect(() => {
@@ -287,9 +296,9 @@ const MyOrdersPage: React.FC<MyOrdersPageProps> = ({ onBack }) => {
     );
   }
 
-  const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    showToast("Allocation code copied to clipboard");
+  const handleCopyCode = async (code: string) => {
+    const ok = await copyToClipboardSafe(code);
+    showToast(ok ? "Allocation code copied to clipboard" : "Unable to copy automatically");
   };
 
   // Switch confirmation channel for an order
@@ -308,7 +317,7 @@ const MyOrdersPage: React.FC<MyOrdersPageProps> = ({ onBack }) => {
 
       const dossierText = `DEUZ & CO. ALLOCATION DOSSIER\nREF: ${code}\nSTATUS: ${ORDER_STATUS_LABELS[order.orderStatus as OrderStatus] || order.orderStatus}\nTOTAL: INR ${(order.totalAmount || order.total || 0).toLocaleString('en-IN')}\n\nITEMS:\n${itemsList}`;
 
-      await navigator.clipboard.writeText(dossierText).catch(() => {});
+      await copyToClipboardSafe(dossierText);
 
       if (newChannel === 'gmail') {
         const subject = encodeURIComponent(`DEUZ & CO. Acquisition Dossier - ${code}`);

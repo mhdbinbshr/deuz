@@ -80,12 +80,30 @@ const About: React.FC = () => {
               {content.aboutTitle || 'THE HOUSE STANDARD'}
             </h2>
             
-            <h3 
-              className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif text-white leading-[1.2] mb-6 sm:mb-8" 
-              dangerouslySetInnerHTML={{ 
-                __html: (content.aboutSubtitle || 'DEUZ IS THE <br /> <span className="text-white/30">DESIGN.</span>').replace('\n', '<br />') 
-              }} 
-            />
+            <h3 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif text-white leading-[1.2] mb-6 sm:mb-8">
+              {(() => {
+                const raw = (content.aboutSubtitle || 'DEUZ IS THE\nDESIGN.').replace(/<br\s*\/?>/gi, '\n');
+                const plain = raw.replace(/<[^>]+>/g, '');
+                const lines = plain.split('\n').map(l => l.trim()).filter(Boolean);
+                if (lines.length === 0) {
+                  return (
+                    <>
+                      DEUZ IS THE <br /> <span className="text-white/30">DESIGN.</span>
+                    </>
+                  );
+                }
+                return lines.map((line, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <br />}
+                    {i === lines.length - 1 && lines.length > 1 ? (
+                      <span className="text-white/30">{line}</span>
+                    ) : (
+                      line
+                    )}
+                  </React.Fragment>
+                ));
+              })()}
+            </h3>
             
             <p className="text-sm sm:text-base md:text-lg text-gray-400 font-light leading-relaxed mb-6 sm:mb-8 max-w-2xl">
               {content.aboutDescription || 'DEUZ & CO is anchored in singularity. One design defines the house — structured with discipline, refined with precision, and elevated through measured evolution. We do not multiply form. We perfect it. Each release strengthens the standard.'}
@@ -226,7 +244,7 @@ const About: React.FC = () => {
                     transform: "translateZ(-5px) rotateX(74deg) rotateY(15deg)",
                     transformStyle: "preserve-3d"
                   }}
-                  className="absolute w-56 xs:w-64 sm:w-84 h-56 xs:h-64 sm:h-84 rounded-full border border-white/10 pointer-events-none"
+                  className="absolute w-56 xs:w-64 sm:w-80 h-56 xs:h-64 sm:h-80 rounded-full border border-white/10 pointer-events-none"
                 />
 
                 {/* THE 3D LOGO LAYER */}

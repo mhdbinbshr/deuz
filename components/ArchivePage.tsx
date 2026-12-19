@@ -42,15 +42,30 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({ onBack }) => {
   // Museum Ambient Spotlight coordinates
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
+  const spotlightX = useSpring(mouseX, { stiffness: 25, damping: 40 });
+  const spotlightY = useSpring(mouseY, { stiffness: 25, damping: 40 });
 
   useEffect(() => {
     const handleMouseMove = ({ clientX, clientY }: MouseEvent) => {
       mouseX.set(clientX);
       mouseY.set(clientY);
     };
-    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, [mouseX, mouseY]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (selectedArtifact) {
+        setSelectedArtifact(null);
+      } else {
+        onBack();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedArtifact, onBack]);
 
   useEffect(() => {
     const unsub = db.subscribeProducts((allProducts) => {
@@ -92,10 +107,10 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({ onBack }) => {
         
         {/* Museum warm golden gallery spotlight tracking mouse */}
         <motion.div
-          className="absolute w-[900px] h-[900px] bg-[radial-gradient(circle,rgba(212,175,55,0.06)_0%,rgba(160,120,40,0.02)_40%,transparent_70%)] rounded-full blur-[80px]"
+          className="absolute w-[900px] h-[900px] bg-[radial-gradient(circle,rgba(212,175,55,0.06)_0%,rgba(160,120,40,0.02)_40%,transparent_70%)] rounded-full blur-[80px] will-change-transform"
           style={{
-            x: useSpring(mouseX, { stiffness: 25, damping: 40 }),
-            y: useSpring(mouseY, { stiffness: 25, damping: 40 }),
+            x: spotlightX,
+            y: spotlightY,
             translateX: '-50%',
             translateY: '-50%'
           }}

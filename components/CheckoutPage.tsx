@@ -19,6 +19,7 @@ import {
   getMailtoUrl, 
   CONCIERGE_CONFIG 
 } from '../utils/conciergeService';
+import { copyToClipboardSafe } from '../utils/clipboard';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -235,14 +236,9 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({ onBack, directItem, onRegis
   };
 
   const copyToClipboard = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyFeedback(label);
-      setTimeout(() => setCopyFeedback(null), 3000);
-    } catch {
-      setCopyFeedback(label);
-      setTimeout(() => setCopyFeedback(null), 3000);
-    }
+    const ok = await copyToClipboardSafe(text);
+    setCopyFeedback(ok ? label : 'Copy unavailable');
+    setTimeout(() => setCopyFeedback(null), 3000);
   };
 
   const handleSwitchChannel = async (newChannel: 'whatsapp' | 'gmail' | 'instagram') => {

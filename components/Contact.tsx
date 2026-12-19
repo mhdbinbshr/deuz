@@ -13,6 +13,9 @@ import {
   Globe 
 } from 'lucide-react';
 
+import { useSettings } from '../context/SettingsContext';
+import { copyToClipboardSafe } from '../utils/clipboard';
+
 interface ContactProps {
   onOpenConcierge?: () => void;
 }
@@ -27,21 +30,30 @@ const ATELIER_CITIES = [
 ];
 
 export const Contact: React.FC<ContactProps> = ({ onOpenConcierge }) => {
+  const { concierge } = useSettings();
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
 
-  const handleCopyEmail = (e: React.MouseEvent) => {
+  const conciergeEmail = concierge.emailAddress || 'deuzandco@gmail.com';
+  const conciergePhone = concierge.phoneNumber || '+91 920 7676 921';
+  const cleanTel = conciergePhone.replace(/[^\d+]/g, '');
+
+  const handleCopyEmail = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard.writeText('deuzandco@gmail.com');
-    setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 2500);
+    const ok = await copyToClipboardSafe(conciergeEmail);
+    if (ok) {
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2500);
+    }
   };
 
-  const handleCopyPhone = (e: React.MouseEvent) => {
+  const handleCopyPhone = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard.writeText('+91 920 7676 921');
-    setCopiedPhone(true);
-    setTimeout(() => setCopiedPhone(false), 2500);
+    const ok = await copyToClipboardSafe(conciergePhone);
+    if (ok) {
+      setCopiedPhone(true);
+      setTimeout(() => setCopiedPhone(false), 2500);
+    }
   };
 
   return (
@@ -108,12 +120,14 @@ export const Contact: React.FC<ContactProps> = ({ onOpenConcierge }) => {
                 <div className="flex items-center gap-2 text-xs font-mono text-white/60 bg-black/60 border border-white/10 px-3.5 py-2.5 rounded-sm w-full sm:w-auto justify-between sm:justify-start min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <Mail size={13} className="text-gold-400 shrink-0" />
-                    <span className="text-white/80 truncate">deuzandco@gmail.com</span>
+                    <a href={`mailto:${conciergeEmail}`} className="text-white/80 hover:text-gold-400 transition-colors truncate">{conciergeEmail}</a>
                   </div>
                   <button
+                    type="button"
                     onClick={handleCopyEmail}
                     className="ml-1 text-gold-400 hover:text-white transition-colors cursor-pointer shrink-0"
                     title="Copy Concierge Email"
+                    aria-label="Copy Concierge Email"
                   >
                     {copiedEmail ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
                   </button>
@@ -122,12 +136,14 @@ export const Contact: React.FC<ContactProps> = ({ onOpenConcierge }) => {
                 <div className="flex items-center gap-2 text-xs font-mono text-white/60 bg-black/60 border border-white/10 px-3.5 py-2.5 rounded-sm w-full sm:w-auto justify-between sm:justify-start min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <Phone size={13} className="text-gold-400 shrink-0" />
-                    <a href="tel:+919207676921" className="text-white/80 hover:text-gold-400 transition-colors truncate">+91 920 7676 921</a>
+                    <a href={`tel:${cleanTel}`} className="text-white/80 hover:text-gold-400 transition-colors truncate">{conciergePhone}</a>
                   </div>
                   <button
+                    type="button"
                     onClick={handleCopyPhone}
                     className="ml-1 text-gold-400 hover:text-white transition-colors cursor-pointer shrink-0"
                     title="Copy Phone Number"
+                    aria-label="Copy Phone Number"
                   >
                     {copiedPhone ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
                   </button>

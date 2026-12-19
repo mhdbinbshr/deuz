@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Heart, Trash2, ArrowRight, ShieldCheck, Sparkles, ShoppingBag } from 'lucide-react';
 import { WishlistItem } from '../types';
@@ -9,6 +9,7 @@ interface WishlistDrawerProps {
   wishlistItems: WishlistItem[];
   onRemoveItem: (id: string | number) => void;
   onMoveToCart: (item: WishlistItem) => void;
+  onMoveAllToCart?: () => void;
 }
 
 const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ 
@@ -16,8 +17,17 @@ const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
   onClose, 
   wishlistItems, 
   onRemoveItem,
-  onMoveToCart
+  onMoveToCart,
+  onMoveAllToCart
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
   return (
     <AnimatePresence>
       {isOpen && (
@@ -103,6 +113,7 @@ const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                       <img 
                         src={item.image} 
                         alt={item.title} 
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700" 
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
@@ -154,10 +165,15 @@ const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                   All pieces subject to limited atelier run
                 </span>
                 <button
+                  type="button"
                   onClick={() => {
-                    wishlistItems.forEach(item => onMoveToCart(item));
+                    if (onMoveAllToCart) {
+                      onMoveAllToCart();
+                    } else {
+                      wishlistItems.forEach(item => onMoveToCart(item));
+                    }
                   }}
-                  className="text-gold-400 hover:text-white uppercase tracking-wider text-[10px] font-mono underline transition-colors"
+                  className="text-gold-400 hover:text-white uppercase tracking-wider text-[10px] font-mono underline transition-colors cursor-pointer"
                 >
                   Transfer All to Vault
                 </button>

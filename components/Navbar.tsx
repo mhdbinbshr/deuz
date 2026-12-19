@@ -100,7 +100,13 @@ const Navbar: React.FC<NavbarProps> = ({
     document.body.style.top = `-${scrollY}px`;
     document.body.style.width = '100%';
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       document.documentElement.style.overflow = originalHtmlOverflow;
       document.body.style.overflow = originalBodyOverflow;
       document.body.style.position = originalBodyPosition;
@@ -131,11 +137,15 @@ const Navbar: React.FC<NavbarProps> = ({
             transition={{ duration: 1, delay: 0.2 }}
             className="flex items-center gap-3 z-50 shrink-0"
           >
-            <a href="#" className="group flex flex-col items-start">
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="group flex flex-col items-start cursor-pointer"
+            >
               <span className="text-xs sm:text-sm md:text-base font-serif text-white tracking-[0.15em] sm:tracking-[0.2em] whitespace-nowrap group-hover:text-gold-400 transition-colors duration-500">
                 DEUZ & CO
               </span>
-            </a>
+            </button>
           </motion.div>
             
           {/* Right Actions */}

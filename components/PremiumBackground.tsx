@@ -10,60 +10,89 @@ const PremiumBackground: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     let width = window.innerWidth;
     let height = window.innerHeight;
-    
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width;
-      canvas.height = height;
-    };
-    
-    window.addEventListener('resize', resize);
-    resize();
+    let animationId = 0;
+    let isDisposed = false;
+    let isVisible = !document.hidden;
 
     // Elegant, sparse gold particles
+    const particleCount = width < 768 ? 18 : 42;
     const particles: { x: number; y: number; vx: number; vy: number; size: number; alpha: number }[] = [];
-    const particleCount = width < 768 ? 20 : 45; // Performance optimized
 
     for (let i = 0; i < particleCount; i++) {
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.15, // Very slow movement
-        vy: (Math.random() - 0.5) * 0.15,
-        size: Math.random() * 1.5,
-        alpha: Math.random() * 0.4 + 0.1
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: (Math.random() - 0.5) * 0.14,
+        size: Math.random() * 1.4 + 0.3,
+        alpha: Math.random() * 0.35 + 0.1
       });
     }
 
-    const animate = () => {
+    const drawFrame = () => {
       ctx.clearRect(0, 0, width, height);
-      
-      particles.forEach(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-
-        // Wrap around screen
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
-
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (!prefersReducedMotion) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0) p.x = width;
+          if (p.x > width) p.x = 0;
+          if (p.y < 0) p.y = height;
+          if (p.y > height) p.y = 0;
+        }
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(212, 175, 55, ${p.alpha})`; // Premium Gold
+        ctx.fillStyle = `rgba(212, 175, 55, ${p.alpha})`;
         ctx.fill();
-      });
-
-      requestAnimationFrame(animate);
+      }
     };
 
-    const animationId = requestAnimationFrame(animate);
-    return () => {
-        window.removeEventListener('resize', resize);
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawFrame();
+    };
+
+    const animate = () => {
+      if (isDisposed || !isVisible || prefersReducedMotion) return;
+      drawFrame();
+      animationId = requestAnimationFrame(animate);
+    };
+
+    const handleVisibilityChange = () => {
+      isVisible = !document.hidden;
+      if (isVisible && !prefersReducedMotion) {
         cancelAnimationFrame(animationId);
+        animationId = requestAnimationFrame(animate);
+      } else {
+        cancelAnimationFrame(animationId);
+      }
+    };
+
+    window.addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    resize();
+
+    if (!prefersReducedMotion && isVisible) {
+      animationId = requestAnimationFrame(animate);
+    }
+
+    return () => {
+      isDisposed = true;
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      cancelAnimationFrame(animationId);
     };
   }, []);
 

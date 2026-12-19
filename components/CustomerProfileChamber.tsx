@@ -32,6 +32,7 @@ import { useAuth } from '../context/AuthContext';
 import { CustomerStageTracker } from './CustomerStageTracker';
 import { db } from '../utils/db';
 import { CUSTOMER_STAGES } from '../types';
+import { copyToClipboardSafe } from '../utils/clipboard';
 
 interface CustomerProfileChamberProps {
   isOpen: boolean;
@@ -498,10 +499,12 @@ export const CustomerProfileChamber: React.FC<CustomerProfileChamberProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(dossierId);
-                      setCopiedDossierId(true);
-                      setTimeout(() => setCopiedDossierId(false), 2000);
+                    onClick={async () => {
+                      const ok = await copyToClipboardSafe(dossierId);
+                      if (ok) {
+                        setCopiedDossierId(true);
+                        setTimeout(() => setCopiedDossierId(false), 2000);
+                      }
                     }}
                     className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/5 hover:bg-gold-500/20 text-gold-300 font-mono text-[10px] tracking-wider transition-colors cursor-pointer border border-white/10"
                     title="Click to copy dossier identifier"
@@ -1250,10 +1253,12 @@ export const CustomerProfileChamber: React.FC<CustomerProfileChamberProps> = ({
                         </span>
                         <button
                           type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(user.houseCode || user.houseId || '');
-                            setCopiedHouseCode(true);
-                            setTimeout(() => setCopiedHouseCode(false), 2000);
+                          onClick={async () => {
+                            const ok = await copyToClipboardSafe(user.houseCode || user.houseId || '');
+                            if (ok) {
+                              setCopiedHouseCode(true);
+                              setTimeout(() => setCopiedHouseCode(false), 2000);
+                            }
                           }}
                           className="flex items-center gap-1.5 px-3 py-1 rounded bg-gold-500/15 hover:bg-gold-500/25 border border-gold-500/40 text-gold-300 text-xs font-mono tracking-wider transition-all cursor-pointer shadow-[0_0_10px_rgba(212,175,55,0.2)]"
                         >

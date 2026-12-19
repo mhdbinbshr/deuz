@@ -36,13 +36,21 @@ const ProductShowcase3D: React.FC<ProductShowcase3DProps> = ({
     }
   }, [isZoomMode]);
 
+  // Preload all perspectives so transitions are instant and silky
+  useEffect(() => {
+    allImages.forEach((url) => {
+      const img = new Image();
+      img.src = url;
+    });
+  }, [allImages]);
+
   // Auto change product perspective in Fashion House 3D showcase (unaffected by mouse or touch)
   useEffect(() => {
     if (isZoomMode || allImages.length <= 1) return;
-    const interval = setInterval(() => {
+    const timer = setTimeout(() => {
       setCurrentImageIndex((currentImageIndex + 1) % allImages.length);
     }, 4500);
-    return () => clearInterval(interval);
+    return () => clearTimeout(timer);
   }, [isZoomMode, allImages.length, currentImageIndex, setCurrentImageIndex]);
 
   // Next / Prev image navigation
@@ -53,6 +61,22 @@ const ProductShowcase3D: React.FC<ProductShowcase3DProps> = ({
   const prevImage = useCallback(() => {
     setCurrentImageIndex((currentImageIndex - 1 + allImages.length) % allImages.length);
   }, [currentImageIndex, allImages.length, setCurrentImageIndex]);
+
+  // Keyboard support for arrows and exiting loupe mode
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight' && allImages.length > 1 && !isZoomMode) {
+        nextImage();
+      } else if (e.key === 'ArrowLeft' && allImages.length > 1 && !isZoomMode) {
+        prevImage();
+      } else if (e.key === 'Escape' && isZoomMode) {
+        e.stopPropagation();
+        setIsZoomMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [allImages.length, isZoomMode, nextImage, prevImage]);
 
   const currentImage = allImages[currentImageIndex] || product.image;
 
@@ -117,19 +141,20 @@ const ProductShowcase3D: React.FC<ProductShowcase3DProps> = ({
 
           {/* MAIN PRODUCT IMAGE WITH ANAMORPHIC SHIMMER (Fitting fully to border) */}
           <div className="absolute inset-0 overflow-hidden rounded-none">
-            <AnimatePresence mode="wait">
+            <AnimatePresence initial={false}>
               <motion.div
                 key={currentImage}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-0 w-full h-full"
+                initial={{ opacity: 0, scale: 1.035 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.99 }}
+                transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 w-full h-full will-change-[transform,opacity]"
               >
                 {!isZoomMode ? (
                   <motion.img 
                     src={currentImage}
                     alt={product.title}
+                    referrerPolicy="no-referrer"
                     className={`w-full h-full object-cover object-center filter brightness-[0.98] contrast-[1.04] transition-all duration-700 ${
                       !product.inStock ? 'grayscale contrast-125' : ''
                     }`}

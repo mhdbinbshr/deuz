@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Instagram, Mail, ArrowRight, ShieldCheck, Copy, CheckCircle2, Crown, Send, Check } from 'lucide-react';
 import { 
@@ -7,6 +7,7 @@ import {
   CONCIERGE_CONFIG, 
   generateConciergeMessage 
 } from '../utils/conciergeService';
+import { copyToClipboardSafe } from '../utils/clipboard';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -42,11 +43,24 @@ const ConciergeCheckoutModal: React.FC<ConciergeCheckoutModalProps> = ({
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleCopyCode = () => {
-    navigator.clipboard.writeText(orderCode);
-    setCopied(true);
-    showToast("Unique Code copied to clipboard");
-    setTimeout(() => setCopied(false), 2000);
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const handleCopyCode = async () => {
+    const ok = await copyToClipboardSafe(orderCode);
+    if (ok) {
+      setCopied(true);
+      showToast("Unique Code copied to clipboard");
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      showToast("Unable to copy automatically");
+    }
   };
 
   const handleSelect = (method: 'gmail' | 'instagram' | 'private') => {
@@ -152,20 +166,20 @@ const ConciergeCheckoutModal: React.FC<ConciergeCheckoutModalProps> = ({
 
     if (selectedChannel === 'gmail') {
       // 1. Gmail: auto-copy shipping address, product price, unique code, house code
-      await navigator.clipboard.writeText(message);
+      await copyToClipboardSafe(message);
       showToast("Dossier copied! Opening Gmail...");
       const gmailUrl = getContactUrl('gmail', message, orderCode) || getMailtoUrl(message, orderCode);
       setTimeout(() => {
-        window.open(gmailUrl, '_blank');
+        window.open(gmailUrl, '_blank', 'noopener,noreferrer');
         onClose();
       }, 500);
     } else if (selectedChannel === 'instagram') {
       // 2. Instagram: auto-copy shipping address, product price, unique code, house code
-      await navigator.clipboard.writeText(message);
+      await copyToClipboardSafe(message);
       showToast("Dossier copied! Opening Instagram...");
       const instaUrl = getContactUrl('instagram', message, orderCode);
       setTimeout(() => {
-        if (instaUrl) window.open(instaUrl, '_blank');
+        if (instaUrl) window.open(instaUrl, '_blank', 'noopener,noreferrer');
         onClose();
       }, 500);
     } else if (selectedChannel === 'private') {

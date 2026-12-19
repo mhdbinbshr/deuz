@@ -76,7 +76,7 @@ function AppContent() {
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
   
   const { user, openAuthModal } = useAuth();
-  const { addToCart, clearCart } = useCart();
+  const { addToCart, addMultipleToCart, clearCart, isCartOpen } = useCart();
 
   // Synchronize and load wishlist from Firebase & local storage
   useEffect(() => {
@@ -170,8 +170,9 @@ function AppContent() {
     });
   };
 
-  const moveWishlistToCart = (item: WishlistItem) => {
-    addToCart(item);
+  const moveWishlistToCart = async (item: WishlistItem) => {
+    const added = await addToCart(item);
+    if (!added) return;
     setWishlistItems(prev => {
       const next = prev.filter(i => i.id !== item.id);
       storage.setWishlist(next);
@@ -180,6 +181,19 @@ function AppContent() {
       }
       return next;
     });
+  };
+
+  const moveAllWishlistToCart = async () => {
+    if (wishlistItems.length === 0) return;
+    const addedCount = await addMultipleToCart(wishlistItems, true);
+    if (addedCount > 0) {
+      setIsWishlistOpen(false);
+      setWishlistItems([]);
+      storage.setWishlist([]);
+      if (user && user.id) {
+        db.saveWishlist(user.id, []).catch(() => {});
+      }
+    }
   };
 
   const handleCheckout = () => {
@@ -207,12 +221,12 @@ function AppContent() {
   };
 
   useEffect(() => {
-    if (!loading && !showProductPage && !showCheckout && !activeDossierCode && !showAdmin && !showAdminSetup && !showMyOrders && !showPrivacy && !showTerms && !showShipping && !showReturns && !showArchivePage && !showContactPage) {
+    const hasOverlay = loading || isWishlistOpen || isCartOpen || showProductPage || showCheckout || Boolean(activeDossierCode) || showAdmin || showAdminSetup || showMyOrders || showPrivacy || showTerms || showShipping || showReturns || showArchivePage || showContactPage;
+    document.body.style.overflow = hasOverlay ? 'hidden' : 'auto';
+    return () => {
       document.body.style.overflow = 'auto';
-    } else {
-      document.body.style.overflow = 'hidden';
-    }
-  }, [loading, showProductPage, showCheckout, activeDossierCode, showAdmin, showAdminSetup, showMyOrders, showPrivacy, showTerms, showShipping, showReturns, showArchivePage, showContactPage]);
+    };
+  }, [loading, isWishlistOpen, isCartOpen, showProductPage, showCheckout, activeDossierCode, showAdmin, showAdminSetup, showMyOrders, showPrivacy, showTerms, showShipping, showReturns, showArchivePage, showContactPage]);
 
   useEffect(() => {
      const handler = (e: KeyboardEvent) => {
@@ -264,6 +278,7 @@ function AppContent() {
           });
         }}
         onMoveToCart={moveWishlistToCart}
+        onMoveAllToCart={moveAllWishlistToCart}
       />
 
       <AnimatePresence mode="wait">

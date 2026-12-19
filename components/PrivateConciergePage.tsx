@@ -23,6 +23,7 @@ import {
   MapPin,
   Building2
 } from 'lucide-react';
+import { copyToClipboardSafe } from '../utils/clipboard';
 import { db } from '../utils/db';
 import { useAuth } from '../context/AuthContext';
 
@@ -438,18 +439,22 @@ export const PrivateConciergePage: React.FC<PrivateConciergePageProps> = ({ onCl
     }
   }, [user]);
 
-  const handleCopyEmail = () => {
-    navigator.clipboard.writeText('deuzandco@gmail.com');
-    setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 2500);
+  const handleCopyEmail = async () => {
+    const ok = await copyToClipboardSafe('deuzandco@gmail.com');
+    if (ok) {
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2500);
+    }
   };
 
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedDossierCode, setCopiedDossierCode] = useState(false);
-  const handleCopyPhone = () => {
-    navigator.clipboard.writeText('+91 920 7676 921');
-    setCopiedPhone(true);
-    setTimeout(() => setCopiedPhone(false), 2500);
+  const handleCopyPhone = async () => {
+    const ok = await copyToClipboardSafe('+91 920 7676 921');
+    if (ok) {
+      setCopiedPhone(true);
+      setTimeout(() => setCopiedPhone(false), 2500);
+    }
   };
 
   const handleAppointmentSubmit = async (e: React.FormEvent) => {
@@ -755,10 +760,12 @@ export const PrivateConciergePage: React.FC<PrivateConciergePageProps> = ({ onCl
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center max-w-md mx-auto pt-4">
                       <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(submittedDossier.code);
-                          setCopiedDossierCode(true);
-                          setTimeout(() => setCopiedDossierCode(false), 2500);
+                        onClick={async () => {
+                          const ok = await copyToClipboardSafe(submittedDossier.code);
+                          if (ok) {
+                            setCopiedDossierCode(true);
+                            setTimeout(() => setCopiedDossierCode(false), 2500);
+                          }
                         }}
                         className="flex-1 py-3 px-6 border border-gold-500/40 text-gold-300 hover:bg-gold-500/10 text-xs font-mono uppercase tracking-widest transition-all cursor-pointer"
                       >

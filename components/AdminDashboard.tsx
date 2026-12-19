@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { User, OrderStatus, ORDER_STATUS_LABELS, CustomerStage, CUSTOMER_STAGES } from '../types';
 import { ADMIN_EMAIL } from '../utils/securityVerification';
+import { copyToClipboardSafe } from '../utils/clipboard';
 
 interface ProductForm {
   _id?: string;
@@ -838,10 +839,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, onViewArchive, 
           try {
               await db.updateOrderPaymentLink(order._id, customLink);
               setOrders(prev => prev.map(o => o._id === order._id ? { ...o, paymentLink: customLink } : o));
+              let copied = false;
               if (customLink) {
-                await navigator.clipboard.writeText(customLink).catch(() => {});
+                copied = await copyToClipboardSafe(customLink);
               }
-              showNotification(`Secure Link Saved & Copied`);
+              showNotification(copied ? `Secure Link Saved & Copied` : `Secure Link Saved`);
               if (selectedOrder && selectedOrder._id === order._id) {
                   setSelectedOrder({ ...selectedOrder, paymentLink: customLink });
                   fetchData();

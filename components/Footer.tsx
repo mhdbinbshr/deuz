@@ -30,9 +30,13 @@ const Footer: React.FC<FooterProps> = ({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col items-center">
         
         <div className="mb-8 sm:mb-12 text-center">
-          <span className="text-2xl xs:text-3xl md:text-5xl font-serif text-white tracking-[0.15em] sm:tracking-[0.2em] opacity-90">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="text-2xl xs:text-3xl md:text-5xl font-serif text-white tracking-[0.15em] sm:tracking-[0.2em] opacity-90 hover:text-gold-400 transition-colors cursor-pointer"
+          >
             DEUZ & CO
-          </span>
+          </button>
         </div>
 
         <div className="flex gap-6 sm:gap-8 mb-10 sm:mb-12">
@@ -70,7 +74,7 @@ const Footer: React.FC<FooterProps> = ({
                  {onOpenArchive && (
                    <button onClick={onOpenArchive} className="hover:text-white transition-colors cursor-pointer">The Vault Archive</button>
                  )}
-                 <a href="#about" className="hover:text-white transition-colors cursor-pointer">Philosophy</a>
+                 <a href="#house-standards" className="hover:text-white transition-colors cursor-pointer">Philosophy</a>
                  {onOpenContact && (
                    <button onClick={onOpenContact} className="hover:text-white transition-colors cursor-pointer">Private Concierge</button>
                  )}

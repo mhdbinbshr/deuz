@@ -100,20 +100,20 @@ const Loader: React.FC<LoaderProps> = ({ onLoadingComplete }) => {
           </AnimatePresence>
         </div>
 
-        {/* Progress Bar */}
+        {/* Progress Bar (GPU-accelerated scaleX) */}
         <div className="w-full h-[1px] bg-white/10 relative overflow-hidden">
           <motion.div
-            className="absolute top-0 left-0 bottom-0 bg-gold-500"
-            initial={{ width: "0%" }}
-            animate={{ width: `${progress}%` }}
-            transition={{ ease: "linear", duration: 0.1 }}
+            className="h-full w-full bg-gold-500 origin-left will-change-transform"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: progress / 100 }}
+            transition={{ ease: "linear", duration: 0.08 }}
           />
         </div>
 
         {/* Counter */}
         <div className="w-full flex justify-between mt-2">
            <span className="text-[10px] text-white/30 uppercase tracking-widest">DEUZ Protocol</span>
-           <span className="text-[10px] font-mono text-gold-500">{progress}%</span>
+           <span className="text-[10px] font-mono tabular-nums text-gold-500">{progress}%</span>
         </div>
       </div>
     </motion.div>
