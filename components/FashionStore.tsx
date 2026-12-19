@@ -25,11 +25,48 @@ const GOLDEN_EMBERS = [
   { id: 11, left: '64%', top: '26%', size: 3, duration: 9.8, delay: 1.6, driftX: -15 }
 ];
 
+const CINEMA_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const SLIDE_DURATION_MS = 5000;
+
+const slideVariants = {
+  enter: (dir: 1 | -1) => ({
+    opacity: 0,
+    scale: 1.055,
+    x: dir * 20,
+    filter: 'blur(8px) brightness(1.14)'
+  }),
+  center: {
+    opacity: 1,
+    scale: 1,
+    x: 0,
+    filter: 'blur(0px) brightness(1)',
+    transition: {
+      duration: 1.25,
+      ease: CINEMA_EASE,
+      opacity: { duration: 1.05, ease: CINEMA_EASE },
+      filter: { duration: 1.1, ease: CINEMA_EASE }
+    }
+  },
+  exit: (dir: 1 | -1) => ({
+    opacity: 0,
+    scale: 0.985,
+    x: dir * -16,
+    filter: 'blur(6px) brightness(0.9)',
+    transition: {
+      duration: 1.0,
+      ease: CINEMA_EASE,
+      opacity: { duration: 0.9, ease: CINEMA_EASE },
+      filter: { duration: 0.95, ease: CINEMA_EASE }
+    }
+  })
+};
+
 const FashionStore: React.FC<FashionStoreProps> = ({ onEnterStore }) => {
   const containerRef = useRef<HTMLElement>(null);
   const [isWalkingIn, setIsWalkingIn] = useState(false);
   const [activeItemIndex, setActiveItemIndex] = useState(0);
   const [autoPerspective, setAutoPerspective] = useState(0);
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
   const [mouseTilt, setMouseTilt] = useState({ x: 0, y: 0 });
   const { content } = useSettings();
 
@@ -80,26 +117,46 @@ const FashionStore: React.FC<FashionStoreProps> = ({ onEnterStore }) => {
     return list.length > 0 ? list : [AFTERLIGHT_PRIMARY, AFTERLIGHT_SECONDARY];
   }, [activeItem]);
 
-  // Perspective cycling across the active Collection 1 item's images
+  // Preload all Collection 1 images so transitions never flicker or wait on network fetch
+  useEffect(() => {
+    const urls = new Set<string>([AFTERLIGHT_PRIMARY, AFTERLIGHT_SECONDARY]);
+    collectionItems.forEach(item => {
+      if (item.image) urls.add(item.image);
+      if (item.secondaryImage) urls.add(item.secondaryImage);
+      if (Array.isArray(item.gallery)) {
+        item.gallery.forEach(url => {
+          if (url && typeof url === 'string') urls.add(url);
+        });
+      }
+    });
+    urls.forEach(url => {
+      const img = new Image();
+      img.src = url;
+    });
+  }, [collectionItems]);
+
+  // Reset perspective when switching between Collection 1 artifacts
   useEffect(() => {
     setAutoPerspective(0);
   }, [safeItemIndex]);
 
+  // Resettable slide timer across the active Collection 1 item's images
   useEffect(() => {
     if (activeItemImages.length <= 1) return;
-    const interval = setInterval(() => {
+    const timer = setTimeout(() => {
+      setSlideDirection(1);
       setAutoPerspective(prev => (prev + 1) % activeItemImages.length);
-    }, 4500);
-    return () => clearInterval(interval);
-  }, [activeItemImages.length]);
+    }, SLIDE_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [activeItemImages.length, autoPerspective, safeItemIndex]);
 
-  const displayImage = activeItemImages[autoPerspective % activeItemImages.length] || AFTERLIGHT_PRIMARY;
+  const safePerspectiveIndex = autoPerspective % activeItemImages.length;
+  const displayImage = activeItemImages[safePerspectiveIndex] || AFTERLIGHT_PRIMARY;
   const displayTitle = activeItem.title || 'DEUZ — AFTERLIGHT';
   const displayTag = activeItem.tag || 'New Drop';
   const displayDesc =
     activeItem.description ||
     'A study in structure and restraint. Heavyweight French terry designed for enduring presence.';
-  const displayCategory = activeItem.category || 'TEE';
   const displayPrice = activeItem.price || '₹2,999';
   const displayStatus = activeItem.status || 'Active';
 
@@ -141,12 +198,20 @@ const FashionStore: React.FC<FashionStoreProps> = ({ onEnterStore }) => {
 
   const handlePrevItem = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setSlideDirection(-1);
     setActiveItemIndex(prev => (prev - 1 + collectionItems.length) % collectionItems.length);
   };
 
   const handleNextItem = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setSlideDirection(1);
     setActiveItemIndex(prev => (prev + 1) % collectionItems.length);
+  };
+
+  const handleSelectPerspective = (idx: number) => {
+    if (idx === safePerspectiveIndex) return;
+    setSlideDirection(idx > safePerspectiveIndex ? 1 : -1);
+    setAutoPerspective(idx);
   };
 
   return (
@@ -415,27 +480,47 @@ const FashionStore: React.FC<FashionStoreProps> = ({ onEnterStore }) => {
             </span>
           </motion.div>
 
-          {/* Garment Image Canvas — Full Uncropped Original Image */}
+          {/* Garment Image Canvas — Full Uncropped Original Image with Zero-Gap Cross-Dissolve */}
           <div className="relative w-full bg-[#050505] flex items-center justify-center overflow-hidden">
-            <AnimatePresence mode="wait">
+            {/* Hidden sizing anchor keeps the card at exact uncropped original proportions during cross-dissolves */}
+            <img
+              src={displayImage}
+              alt=""
+              aria-hidden="true"
+              className="w-full h-auto max-h-[82dvh] object-contain object-center block opacity-0 pointer-events-none select-none"
+            />
+
+            {/* Subtle warm golden exposure halo synced with image transition */}
+            <motion.div
+              key={`halo-${activeItem.id}-${safePerspectiveIndex}`}
+              initial={{ opacity: 0.28, scale: 0.92 }}
+              animate={{ opacity: 0, scale: 1.12 }}
+              transition={{ duration: 1.4, ease: CINEMA_EASE }}
+              className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.18)_0%,transparent_65%)] pointer-events-none z-[1]"
+            />
+
+            {/* Overlapping cinematic cross-dissolve layers */}
+            <AnimatePresence initial={false} custom={slideDirection}>
               <motion.img
-                key={`${activeItem.id}-${displayImage}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                key={`${activeItem.id}-${safePerspectiveIndex}-${displayImage}`}
+                custom={slideDirection}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
                 src={displayImage}
-                className="w-full h-auto max-h-[82dvh] object-contain object-center block"
+                className="absolute inset-0 w-full h-full object-contain object-center block will-change-[transform,opacity,filter]"
                 alt={displayTitle}
+                draggable={false}
               />
             </AnimatePresence>
 
-            {/* Subtle Gold Sheen Wave on Perspective Transition */}
+            {/* Subtle Anamorphic Gold Sheen Wave Synced to Perspective Transition */}
             <motion.div
-              key={`sheen-${safeItemIndex}-${autoPerspective}`}
-              initial={{ x: "-100%", opacity: 0.35 }}
-              animate={{ x: "200%", opacity: 0 }}
-              transition={{ duration: 1.5, ease: "easeOut" }}
+              key={`sheen-${safeItemIndex}-${safePerspectiveIndex}`}
+              initial={{ x: '-115%', opacity: 0 }}
+              animate={{ x: '195%', opacity: [0, 0.42, 0] }}
+              transition={{ duration: 1.65, ease: CINEMA_EASE }}
               className="absolute inset-0 bg-gradient-to-r from-transparent via-gold-300/20 to-transparent skew-x-[-22deg] pointer-events-none z-20"
             />
 
@@ -446,10 +531,10 @@ const FashionStore: React.FC<FashionStoreProps> = ({ onEnterStore }) => {
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => setAutoPerspective(idx)}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      idx === autoPerspective % activeItemImages.length
-                        ? 'w-4 bg-gold-400 shadow-[0_0_8px_#D4AF37]'
+                    onClick={() => handleSelectPerspective(idx)}
+                    className={`h-1.5 rounded-full transition-all duration-500 ease-out cursor-pointer ${
+                      idx === safePerspectiveIndex
+                        ? 'w-5 bg-gold-400 shadow-[0_0_10px_#D4AF37]'
                         : 'w-1.5 bg-white/35 hover:bg-white/70'
                     }`}
                     title={`View angle ${idx + 1}`}
@@ -459,7 +544,7 @@ const FashionStore: React.FC<FashionStoreProps> = ({ onEnterStore }) => {
             )}
 
             {/* Top scrim for clean contrast */}
-            <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/50 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/50 to-transparent pointer-events-none z-[5]" />
 
             {/* Bottom dark gradient scrim for caption legibility */}
             <div className="absolute inset-x-0 bottom-0 h-44 sm:h-56 bg-gradient-to-t from-black/95 via-black/80 to-transparent pointer-events-none z-10" />
@@ -467,15 +552,33 @@ const FashionStore: React.FC<FashionStoreProps> = ({ onEnterStore }) => {
 
           {/* Bottom Card Content: Caption, Timeline Bar, and Domain */}
           <div className="absolute inset-x-0 bottom-0 pt-16 pb-2 xs:pb-2.5 sm:pb-3.5 px-3 xs:px-4 sm:px-5 pointer-events-none z-10 flex flex-col justify-end">
-            <p className="text-white/60 text-[9px] xs:text-[10px] sm:text-[12px] font-sans font-light leading-snug sm:leading-relaxed max-w-[96%] mb-2 sm:mb-3 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] line-clamp-2">
-              {displayDesc}
-            </p>
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={`desc-${activeItem.id}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.45, ease: CINEMA_EASE }}
+                className="text-white/60 text-[9px] xs:text-[10px] sm:text-[12px] font-sans font-light leading-snug sm:leading-relaxed max-w-[96%] mb-2 sm:mb-3 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] line-clamp-2"
+              >
+                {displayDesc}
+              </motion.p>
+            </AnimatePresence>
 
-            {/* Progress Bar & Domain */}
+            {/* Animated Progress Bar & Domain */}
             <div className="w-full">
-              <div className="w-full h-[2px] bg-white/15 overflow-hidden flex">
-                <div className="w-[55%] h-full bg-gold-500 shadow-[0_0_6px_#D4AF37]" />
-                <div className="w-[45%] h-full bg-white/15" />
+              <div className="w-full h-[2px] bg-white/15 overflow-hidden relative">
+                {activeItemImages.length > 1 ? (
+                  <motion.div
+                    key={`progress-${safeItemIndex}-${safePerspectiveIndex}`}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: SLIDE_DURATION_MS / 1000, ease: 'linear' }}
+                    className="h-full w-full origin-left bg-gradient-to-r from-gold-600 via-gold-400 to-gold-300 shadow-[0_0_8px_#D4AF37]"
+                  />
+                ) : (
+                  <div className="w-[55%] h-full bg-gold-500 shadow-[0_0_6px_#D4AF37]" />
+                )}
               </div>
               <p className="text-[6.5px] xs:text-[7px] sm:text-[8px] font-mono tracking-[0.22em] text-white/35 text-center uppercase mt-1 sm:mt-1.5">
                 www.deuzandco.com
